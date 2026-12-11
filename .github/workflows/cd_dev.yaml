@@ -80,7 +80,7 @@ jobs:
       - name: Set up K3d for Ubuntu
         if: ${{ matrix.cluster_type == 'k8' }}
         run: |
-          curl -s https://raw.githubusercontent.com/rancher/k3d/main/install.sh | TAG=${{ env.K3D_VERSION }} bash
+          curl -s https://raw.githubusercontent.com/rancher/k3d/${{ env.K3D_VERSION }}/install.sh | TAG=${{ env.K3D_VERSION }} bash
       - name: Set up K8 for ubuntu(kind)
         if: ${{ matrix.cluster_type == 'k8' }}
         run: ./k8-util/cluster/reset-k3d.sh
@@ -151,7 +151,7 @@ jobs:
           ref: ${{ needs.setup.outputs.pub_sha }}
       - name: Setup K3d
         run: |
-          curl -s https://raw.githubusercontent.com/rancher/k3d/main/install.sh | TAG=${{ env.K3D_VERSION }} bash
+          curl -s https://raw.githubusercontent.com/rancher/k3d/${{ env.K3D_VERSION }}/install.sh | TAG=${{ env.K3D_VERSION }} bash
           ./k8-util/cluster/reset-k3d.sh
       - name: Run upgrade test
         timeout-minutes: 10
