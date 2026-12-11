@@ -31,7 +31,6 @@ env:
   AUTH_FILE: crates/fluvio-sc/test-data/auth_config/policy.json
   X509_SCOPE_FILE: crates/fluvio-sc/test-data/auth_config/scopes.json
   FLV_CLUSTER_PROVISION_TIMEOUT: 600
-  GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
   DOCKER_API_VERSION: "1.44"
 jobs:
   # this job set up dynamic configuration shared among jobs
@@ -997,6 +996,8 @@ jobs:
           echo "~/bin" >> $GITHUB_PATH
       - name: Run FVM smoke tests
         timeout-minutes: 20
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           rm -rf ~/.fvm
           make FVM_BIN=~/bin/fvm cli-fvm-smoke
@@ -1329,9 +1330,27 @@ jobs:
       - name: Print version
         run: fluvio version
 
+      - name: Prepare K8 test values
+        if: matrix.run-mode == 'local-k8'
+        run: |
+          cat > /tmp/fluvio-test-values.yaml <<'EOF'
+          scPod:
+            extraEnv:
+              - name: FLV_DISPATCHER_WAIT
+                value: "30"
+          EOF
+
       - name: Start fluvio cluster
         timeout-minutes: 10
-        run: fluvio cluster start --${{ matrix.run-mode }}  --spu ${{ matrix.spu }}
+        env:
+          RUN_MODE: ${{ matrix.run-mode }}
+          SPU: ${{ matrix.spu }}
+        run: |
+          if [[ "$RUN_MODE" == "local-k8" ]]; then
+            fluvio cluster start --local-k8 --spu "$SPU" --chart-values /tmp/fluvio-test-values.yaml
+          else
+            fluvio cluster start --local --spu "$SPU"
+          fi
 
       - name: Await Cluster Startup
         run: sleep 15
