@@ -42,6 +42,15 @@ smdk_via_stdin() {
     echo -n $1 | $SMDK_BIN test --stdin ${@:2}
 }
 
+# Generate from the suite workspace and clear only this test's output directory.
+smdk_generate() {
+    local project_name="${!#}"
+    [[ -d "$TEST_DIR" && -f "$TEST_DIR/Cargo.toml" ]] || return 1
+    cd "$TEST_DIR" || return 1
+    rm -rf -- "$TEST_DIR/$project_name"
+    run "$SMDK_BIN" generate "$@"
+}
+
 ### Using crates.io dependency for `fluvio-smartmodule`
 # bats test_tags=tag:clean
 @test "Clean" {
@@ -56,7 +65,7 @@ smdk_via_stdin() {
     sed -i -e $'/members/a\\\n    "'$SM_PACKAGE_NAME'",' Cargo.toml
 
     # Generate
-    run $SMDK_BIN generate \
+    smdk_generate \
         $PARAMS_FLAG \
         $SMDK_TEMPLATE_PATH_FLAG \
         $SM_CRATE_PATH_FLAG \
@@ -98,7 +107,7 @@ smdk_via_stdin() {
     sed -i -e $'/members/a\\\n    "'$SM_PACKAGE_NAME'",' Cargo.toml
 
     # Generate
-    run $SMDK_BIN generate \
+    smdk_generate \
         $PARAMS_FLAG \
         $SMDK_TEMPLATE_PATH_FLAG \
         $SM_CRATE_PATH_FLAG \
@@ -138,7 +147,7 @@ smdk_via_stdin() {
     sed -i -e $'/members/a\\\n    "'$SM_PACKAGE_NAME'",' Cargo.toml
 
     # Generate
-    run $SMDK_BIN generate \
+    smdk_generate \
         $PARAMS_FLAG \
         $SMDK_TEMPLATE_PATH_FLAG \
         $SM_CRATE_PATH_FLAG \
@@ -179,7 +188,7 @@ smdk_via_stdin() {
     sed -i -e $'/members/a\\\n    "'$SM_PACKAGE_NAME'",' Cargo.toml
 
     # Generate
-    run $SMDK_BIN generate \
+    smdk_generate \
         $PARAMS_FLAG \
         $SMDK_TEMPLATE_PATH_FLAG \
         $SM_CRATE_PATH_FLAG \
@@ -229,7 +238,7 @@ smdk_via_stdin() {
 
     # Generate
     cd $TEST_DIR
-    run $SMDK_BIN generate \
+    smdk_generate \
         $PARAMS_FLAG \
         $SMDK_TEMPLATE_PATH_FLAG \
         $SM_CRATE_PATH_FLAG \
@@ -270,7 +279,7 @@ smdk_via_stdin() {
     sed -i -e $'/members/a\\\n    "'$SM_PACKAGE_NAME'",' Cargo.toml
 
     # Generate
-    run $SMDK_BIN generate \
+    smdk_generate \
         $PARAMS_FLAG \
         $SMDK_TEMPLATE_PATH_FLAG \
         $SM_CRATE_PATH_FLAG \
@@ -313,7 +322,7 @@ smdk_via_stdin() {
     sed -i -e $'/members/a\\\n    "'$SM_PACKAGE_NAME'",' Cargo.toml
 
     # Generate
-    run $SMDK_BIN generate \
+    smdk_generate \
         $PARAMS_FLAG \
         $SMDK_TEMPLATE_PATH_FLAG \
         $SM_CRATE_PATH_FLAG \
@@ -353,7 +362,7 @@ smdk_via_stdin() {
     sed -i -e $'/members/a\\\n    "'$SM_PACKAGE_NAME'",' Cargo.toml
 
     # Generate
-    run $SMDK_BIN generate \
+    smdk_generate \
         $PARAMS_FLAG \
         $SMDK_TEMPLATE_PATH_FLAG \
         $SM_CRATE_PATH_FLAG \
@@ -388,7 +397,7 @@ smdk_via_stdin() {
     sed -i -e $'/members/a\\\n    "'$SM_PACKAGE_NAME'",' Cargo.toml
 
     # Generate
-    run $SMDK_BIN generate \
+    smdk_generate \
         $PARAMS_FLAG \
         $SMDK_TEMPLATE_PATH_FLAG \
         $SM_CRATE_PATH_FLAG \
@@ -423,7 +432,7 @@ smdk_via_stdin() {
     sed -i -e $'/members/a\\\n    "'$SM_PACKAGE_NAME'",' Cargo.toml
 
     # Generate
-    run $SMDK_BIN generate \
+    smdk_generate \
         $PARAMS_FLAG \
         $SMDK_TEMPLATE_PATH_FLAG \
         $SM_CRATE_PATH_FLAG \
@@ -458,7 +467,7 @@ smdk_via_stdin() {
     sed -i -e $'/members/a\\\n    "'$SM_PACKAGE_NAME'",' Cargo.toml
 
     # Generate
-    run $SMDK_BIN generate \
+    smdk_generate \
           $PARAMS_FLAG \
           $SMDK_TEMPLATE_PATH_FLAG \
           $SM_CRATE_PATH_FLAG \
@@ -495,7 +504,7 @@ smdk_via_stdin() {
     sed -i -e $'/members/a\\\n    "'$SM_PACKAGE_NAME'",' Cargo.toml
 
     # Generate
-    run $SMDK_BIN generate \
+    smdk_generate \
         $PARAMS_FLAG \
         $SMDK_TEMPLATE_PATH_FLAG \
         $SM_CRATE_PATH_FLAG \
@@ -535,7 +544,7 @@ smdk_via_stdin() {
     sed -i -e $'/members/a\\\n    "'$SM_PACKAGE_NAME'",' Cargo.toml
 
     # Generate
-    run $SMDK_BIN generate \
+    smdk_generate \
         $PARAMS_FLAG \
         $SMDK_TEMPLATE_PATH_FLAG \
         $SM_CRATE_PATH_FLAG \
@@ -576,7 +585,7 @@ smdk_via_stdin() {
     sed -i -e $'/members/a\\\n    "'$SM_PACKAGE_NAME'",' Cargo.toml
 
     # Generate
-    run $SMDK_BIN generate \
+    smdk_generate \
         $PARAMS_FLAG \
         $SMDK_TEMPLATE_PATH_FLAG \
         $SM_CRATE_PATH_FLAG \
@@ -625,7 +634,7 @@ smdk_via_stdin() {
     sed -i -e $'/members/a\\\n    "'$SM_PACKAGE_NAME'",' Cargo.toml
 
     # Generate
-    run $SMDK_BIN generate \
+    smdk_generate \
         $PARAMS_FLAG \
         $SMDK_TEMPLATE_PATH_FLAG \
         $SM_CRATE_PATH_FLAG \
@@ -666,7 +675,7 @@ smdk_via_stdin() {
     sed -i -e $'/members/a\\\n    "'$SM_PACKAGE_NAME'",' Cargo.toml
 
     # Generate
-    run $SMDK_BIN generate \
+    smdk_generate \
         $PARAMS_FLAG \
         $SMDK_TEMPLATE_PATH_FLAG \
         $SM_CRATE_PATH_FLAG \
@@ -709,7 +718,7 @@ smdk_via_stdin() {
     sed -i -e $'/members/a\\\n    "'$SM_PACKAGE_NAME'",' Cargo.toml
 
     # Generate
-    run $SMDK_BIN generate \
+    smdk_generate \
         $PARAMS_FLAG \
         $SMDK_TEMPLATE_PATH_FLAG \
         $SM_CRATE_PATH_FLAG \
@@ -749,7 +758,7 @@ smdk_via_stdin() {
     sed -i -e $'/members/a\\\n    "'$SM_PACKAGE_NAME'",' Cargo.toml
 
     # Generate
-    run $SMDK_BIN generate \
+    smdk_generate \
         $PARAMS_FLAG \
         $SMDK_TEMPLATE_PATH_FLAG \
         $SM_CRATE_PATH_FLAG \
@@ -784,7 +793,7 @@ smdk_via_stdin() {
     sed -i -e $'/members/a\\\n    "'$SM_PACKAGE_NAME'",' Cargo.toml
 
     # Generate
-    run $SMDK_BIN generate \
+    smdk_generate \
         $PARAMS_FLAG \
         $SMDK_TEMPLATE_PATH_FLAG \
         $SM_CRATE_PATH_FLAG \
@@ -819,7 +828,7 @@ smdk_via_stdin() {
     sed -i -e $'/members/a\\\n    "'$SM_PACKAGE_NAME'",' Cargo.toml
 
     # Generate
-    run $SMDK_BIN generate \
+    smdk_generate \
         $PARAMS_FLAG \
         $SMDK_TEMPLATE_PATH_FLAG \
         $SM_CRATE_PATH_FLAG \
@@ -854,7 +863,7 @@ smdk_via_stdin() {
     sed -i -e $'/members/a\\\n    "'$SM_PACKAGE_NAME'",' Cargo.toml
 
     # Generate
-    run $SMDK_BIN generate \
+    smdk_generate \
         $PARAMS_FLAG \
         $SMDK_TEMPLATE_PATH_FLAG \
         $SM_CRATE_PATH_FLAG \
