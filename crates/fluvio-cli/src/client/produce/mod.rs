@@ -20,6 +20,8 @@ mod cmd {
     use tracing::{error, warn};
     use humantime::parse_duration;
     use anyhow::{bail, Result};
+    #[cfg(feature = "producer-file-io")]
+    use anyhow::Context;
 
     use fluvio::{
         Compression, Fluvio, FluvioError, TopicProducerPool, TopicProducerConfigBuilder, RecordKey,
@@ -316,26 +318,29 @@ mod cmd {
 
     impl ProduceOpt {
         #[cfg(feature = "producer-file-io")]
-        async fn process_raw_file(&self, producer: &TopicProducerPool) -> Result<()> {
+        fn read_raw_input(&self) -> Result<UserInputRecords> {
             let key = self.key.clone().map(Bytes::from);
-            // Read all input and send as one record
-            let buffer = match &self.file {
+            match &self.file {
                 Some(path) => UserInputRecords::try_from(UserInputType::File {
-                    key: key.clone(),
+                    key,
                     path: path.to_path_buf(),
                 })
-                .unwrap_or_default(),
+                .with_context(|| format!("unable to read raw input file {}", path.display())),
 
                 None => {
                     let mut buffer = Vec::new();
                     std::io::Read::read_to_end(&mut std::io::stdin(), &mut buffer)?;
                     UserInputRecords::try_from(UserInputType::Text {
-                        key: key.clone(),
+                        key,
                         data: Bytes::from(buffer),
                     })
-                    .unwrap_or_default()
                 }
-            };
+            }
+        }
+
+        #[cfg(feature = "producer-file-io")]
+        async fn process_raw_file(&self, producer: &TopicProducerPool) -> Result<()> {
+            let buffer = self.read_raw_input()?;
 
             let key = if let Some(key) = buffer.key() {
                 RecordKey::from(key)
@@ -525,6 +530,24 @@ mod cmd {
             }
 
             Ok(Vec::new())
+        }
+    }
+
+    #[cfg(all(test, feature = "producer-file-io"))]
+    mod tests {
+        use super::*;
+
+        #[test]
+        fn test_raw_produce_reports_file_read_error() {
+            let file = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+                .join("Cargo.toml")
+                .join("records.bin");
+            let mut opt = ProduceOpt::try_parse_from(["produce", "topic", "--raw"]).unwrap();
+            opt.file = Some(file);
+
+            let err = opt.read_raw_input().unwrap_err();
+            assert!(err.downcast_ref::<std::io::Error>().is_some());
+            assert!(err.to_string().contains("records.bin"));
         }
     }
 }
