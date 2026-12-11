@@ -424,6 +424,29 @@ impl ClusterCheck for K8Version {
 #[derive(Debug)]
 pub(crate) struct HelmVersion;
 
+impl HelmVersion {
+    fn check_installed_version(helm_version: String) -> CheckResult {
+        let required = DEFAULT_HELM_VERSION;
+        let installed_version = match helm_version.split_once('.') {
+            Some((_, minor)) if minor.bytes().all(|byte| byte.is_ascii_digit()) => {
+                Version::parse(&format!("{helm_version}.0"))?
+            }
+            _ => Version::parse(&helm_version)?,
+        };
+        if installed_version < Version::parse(required)? {
+            return Ok(CheckStatus::Unrecoverable(
+                UnrecoverableCheckStatus::IncompatibleHelmVersion {
+                    installed: helm_version,
+                    required: required.to_string(),
+                },
+            ));
+        }
+        Ok(CheckStatus::pass(format!(
+            "Supported helm version {helm_version} is installed"
+        )))
+    }
+}
+
 #[async_trait]
 impl ClusterCheck for HelmVersion {
     /// Checks that the installed helm version is compatible with the installer requirements
@@ -442,18 +465,7 @@ impl ClusterCheck for HelmVersion {
         let helm_version = helm
             .get_helm_version()
             .map_err(ClusterCheckError::HelmError)?;
-        let required = DEFAULT_HELM_VERSION;
-        if Version::parse(&helm_version)? < Version::parse(required)? {
-            return Ok(CheckStatus::Unrecoverable(
-                UnrecoverableCheckStatus::IncompatibleHelmVersion {
-                    installed: helm_version,
-                    required: required.to_string(),
-                },
-            ));
-        }
-        Ok(CheckStatus::pass(format!(
-            "Supported helm version {helm_version} is installed"
-        )))
+        Self::check_installed_version(helm_version)
     }
 
     fn component(&self) -> Option<FluvioClusterComponent> {
@@ -1045,6 +1057,27 @@ fn check_create_permission(resource: &str) -> Result<bool> {
 mod tests {
 
     use super::*;
+
+    #[test]
+    fn test_helm_version_without_patch() {
+        assert!(matches!(
+            HelmVersion::check_installed_version("3.11".into()).unwrap(),
+            CheckStatus::Pass(_)
+        ));
+    }
+
+    #[test]
+    fn test_helm_version_still_enforces_minimum() {
+        assert!(matches!(
+            HelmVersion::check_installed_version("3.3".into()).unwrap(),
+            CheckStatus::Unrecoverable(UnrecoverableCheckStatus::IncompatibleHelmVersion { .. })
+        ));
+        assert!(matches!(
+            HelmVersion::check_installed_version("3.3.4+g123".into()).unwrap(),
+            CheckStatus::Pass(_)
+        ));
+        assert!(HelmVersion::check_installed_version("3.invalid".into()).is_err());
+    }
 
     #[test]
     fn test_check_dep() {
