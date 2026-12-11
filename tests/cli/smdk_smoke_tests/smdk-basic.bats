@@ -9,7 +9,7 @@ load "$TEST_HELPER_DIR"/bats-support/load.bash
 load "$TEST_HELPER_DIR"/bats-assert/load.bash
 
 setup_file() {
-    PROJECT_NAME_PREFIX="$(random_string)"
+    PROJECT_NAME_PREFIX="$(random_string 16)"
     export PROJECT_NAME_PREFIX
     TEST_DIR="$(mktemp -d -t smdk-test.XXXXX)"
     export TEST_DIR
