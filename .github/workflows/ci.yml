@@ -408,7 +408,7 @@ jobs:
       - name: Set up cluster
         if: matrix.run-mode == 'local-k8'
         run: |
-          curl -s https://raw.githubusercontent.com/rancher/k3d/main/install.sh | TAG=${{ env.K3D_VERSION }} bash
+          curl -s https://raw.githubusercontent.com/rancher/k3d/${{ env.K3D_VERSION }}/install.sh | TAG=${{ env.K3D_VERSION }} bash
           ./k8-util/cluster/reset-k3d.sh
       - name: Create k8 namespace
         if: matrix.run-mode == 'local-k8'
@@ -602,7 +602,7 @@ jobs:
       - name: Install K3d
         if: matrix.k8 == 'k3d'
         run: |
-          curl -s https://raw.githubusercontent.com/rancher/k3d/main/install.sh | TAG=${{ env.K3D_VERSION }} bash
+          curl -s https://raw.githubusercontent.com/rancher/k3d/${{ env.K3D_VERSION }}/install.sh | TAG=${{ env.K3D_VERSION }} bash
           ./k8-util/cluster/reset-k3d.sh
       - name: Load image to K3d
         if: matrix.k8 == 'k3d'
@@ -676,7 +676,7 @@ jobs:
       - uses: actions/checkout@v6
       - name: Setup K3d
         run: |
-          curl -s https://raw.githubusercontent.com/rancher/k3d/main/install.sh | TAG=${{ env.K3D_VERSION }} bash
+          curl -s https://raw.githubusercontent.com/rancher/k3d/${{ env.K3D_VERSION }}/install.sh | TAG=${{ env.K3D_VERSION }} bash
           ./k8-util/cluster/reset-k3d.sh
       # Download artifacts
       - name: Download artifact - fluvio
@@ -1076,7 +1076,7 @@ jobs:
       - name: Setup K8s Cluster
         if: matrix.run-mode == 'local-k8'
         run: |
-          curl -s https://raw.githubusercontent.com/rancher/k3d/main/install.sh | TAG=${{ env.K3D_VERSION }} bash
+          curl -s https://raw.githubusercontent.com/rancher/k3d/${{ env.K3D_VERSION }}/install.sh | TAG=${{ env.K3D_VERSION }} bash
           ./k8-util/cluster/reset-k3d.sh
       - name: Wait 15s for K3D Reset
         if: matrix.run-mode == 'local-k8'
@@ -1175,7 +1175,7 @@ jobs:
         run: docker image save ghcr.io/fluvio-community/fluvio:${{ github.sha }} --output /tmp/fluvio.tar
       - name: Install K3d
         run: |
-          curl -s https://raw.githubusercontent.com/rancher/k3d/main/install.sh | TAG=${{ env.K3D_VERSION }} bash
+          curl -s https://raw.githubusercontent.com/rancher/k3d/${{ env.K3D_VERSION }}/install.sh | TAG=${{ env.K3D_VERSION }} bash
           ./k8-util/cluster/reset-k3d.sh
       - name: Load image to K3d
         run: |
@@ -1312,7 +1312,7 @@ jobs:
       - name: Setup K8s Cluster
         if: matrix.run-mode == 'local-k8'
         run: |
-          curl -s https://raw.githubusercontent.com/rancher/k3d/main/install.sh | TAG=${{ env.K3D_VERSION }} bash
+          curl -s https://raw.githubusercontent.com/rancher/k3d/${{ env.K3D_VERSION }}/install.sh | TAG=${{ env.K3D_VERSION }} bash
           ./k8-util/cluster/reset-k3d.sh
 
       - name: Wait 15s for K3D Reset
