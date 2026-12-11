@@ -17,7 +17,7 @@ mod cmd {
     use std::sync::atomic::{AtomicBool, Ordering};
     use std::time::{UNIX_EPOCH, Duration};
     use std::{io::Error as IoError, path::PathBuf};
-    use std::io::{self, ErrorKind, IsTerminal, Stdout};
+    use std::io::{self, ErrorKind, IsTerminal, Stdout, Write};
     use std::collections::BTreeMap;
     use std::fmt::Debug;
     use std::sync::Arc;
@@ -50,7 +50,6 @@ mod cmd {
     use fluvio_spu_schema::Isolation;
 
     use crate::monitoring::init_monitoring;
-    use crate::render::ProgressRenderer;
     use crate::CliError;
     use crate::common::FluvioExtensionMetadata;
     use crate::util::{parse_isolation, parse_key_val};
@@ -60,8 +59,8 @@ mod cmd {
     };
 
     use super::record_format::{
-        format_text_record, format_binary_record, format_dynamic_record, format_raw_record,
-        format_json, format_basic_table_record, format_fancy_table_record,
+        format_text_record, format_binary_record, format_dynamic_record, format_json,
+        format_basic_table_record, format_fancy_table_record,
     };
     use super::super::ClientCmd;
     use super::table_format::{TableEventResponse, TableModel};
@@ -473,8 +472,6 @@ mod cmd {
                     pb.enable_steady_tick(Duration::from_millis(100));
                 }
 
-                let pb: ProgressRenderer = pb.into();
-
                 loop {
                     select! {
                         stream_next = stream.next().fuse() => match stream_next {
@@ -495,14 +492,16 @@ mod cmd {
                                     Err(other) => return Err(other.into()),
                                 };
 
-                                self.print_record(
-                                    templates.as_ref(),
-                                    &record,
-                                    &mut header_print,
-                                    &mut maybe_terminal_stdout,
-                                    &mut maybe_table_model,
-                                    &pb,
-                                );
+                                pb.suspend(|| {
+                                    self.print_record(
+                                        templates.as_ref(),
+                                        &record,
+                                        &mut header_print,
+                                        &mut maybe_terminal_stdout,
+                                        &mut maybe_table_model,
+                                        &mut io::stdout().lock(),
+                                    )
+                                })?;
 
                                 if let Some(potential_offset) = maybe_potential_end_offset
                                     && record.offset >= potential_offset as i64 {
@@ -536,7 +535,6 @@ mod cmd {
                     }
                 }
             } else {
-                let pb = ProgressRenderer::default();
                 // We do not support `--output=full_table` when we don't have a TTY (i.e., CI environment)
                 loop {
                     select! {
@@ -560,8 +558,8 @@ mod cmd {
                                     &mut header_print,
                                     &mut None,
                                     &mut None,
-                                    &pb,
-                                );
+                                    &mut io::stdout().lock(),
+                                )?;
 
                                 if let Some(potential_offset) = maybe_potential_end_offset
                                     && record.offset >= potential_offset as i64 {
@@ -599,15 +597,15 @@ mod cmd {
         }
 
         /// Process fetch topic response based on output type
-        pub fn print_record(
+        fn print_record(
             &self,
             templates: Option<&Handlebars>,
             record: &Record,
             header_print: &mut bool,
             terminal: &mut Option<TuiTerminal<CrosstermBackend<Stdout>>>,
             table_model: &mut Option<TableModel>,
-            pb: &ProgressRenderer,
-        ) {
+            output: &mut impl Write,
+        ) -> io::Result<()> {
             let formatted_key = record
                 .get_key()
                 .map(|key| key.as_utf8_lossy_string())
@@ -627,7 +625,13 @@ mod cmd {
                 (Some(ConsumeOutputType::dynamic) | None, None) => {
                     Some(format_dynamic_record(record.value()))
                 }
-                (Some(ConsumeOutputType::raw), None) => Some(format_raw_record(record.value())),
+                (Some(ConsumeOutputType::raw), None) => {
+                    if self.key_value {
+                        write!(output, "[{formatted_key}] ")?;
+                    }
+                    output.write_all(record.value())?;
+                    return output.write_all(b"\n");
+                }
                 (Some(ConsumeOutputType::table), None) => {
                     let value = format_basic_table_record(record.value(), *header_print);
 
@@ -676,8 +680,7 @@ mod cmd {
             if self.output != Some(ConsumeOutputType::full_table) {
                 match formatted_value {
                     Some(value) if self.key_value => {
-                        let output = format!("[{formatted_key}] {value}");
-                        pb.println(&output);
+                        writeln!(output, "[{formatted_key}] {value}")?;
                     }
                     Some(mut value) => {
                         if self.truncate {
@@ -687,7 +690,7 @@ mod cmd {
                             let (width, _) = crossterm::terminal::size().unwrap_or((u16::MAX, 0));
                             value = value.chars().take(width as usize).collect();
                         }
-                        pb.println(&value);
+                        writeln!(output, "{value}")?;
                     }
                     // (Some(_), None) only if JSON cannot be printed, so skip.
                     _ => debug!("Skipping record that cannot be formatted"),
@@ -697,6 +700,7 @@ mod cmd {
             {
                 table.render(term);
             }
+            Ok(())
         }
 
         fn format_status_string(&self) -> String {
@@ -784,6 +788,7 @@ mod cmd {
         text,
         binary,
         json,
+        /// Print the original record bytes followed by a newline
         raw,
         table,
         full_table,
@@ -797,9 +802,40 @@ mod cmd {
     }
     #[cfg(test)]
     mod tests {
+        use clap::Parser;
         use fluvio::Offset;
+        use fluvio_protocol::record::{Batch, Record};
 
         use super::ConsumeOpt;
+
+        #[test]
+        fn test_raw_output_preserves_non_utf8_values() {
+            let opt = ConsumeOpt::try_parse_from(["consume", "topic", "-O", "raw"]).unwrap();
+            let mut batch = Batch::new();
+            batch.add_record(Record::new(b"Hello \xf0\x90\x80World".to_vec()));
+            let record = batch.into_consumer_records_iter(0).next().unwrap();
+            let mut output = Vec::new();
+
+            opt.print_record(None, &record, &mut true, &mut None, &mut None, &mut output)
+                .unwrap();
+
+            assert_eq!(output, b"Hello \xf0\x90\x80World\n");
+        }
+
+        #[test]
+        fn test_raw_output_with_key_preserves_non_utf8_value() {
+            let opt = ConsumeOpt::try_parse_from(["consume", "topic", "-O", "raw", "--key-value"])
+                .unwrap();
+            let mut batch = Batch::new();
+            batch.add_record(Record::new_key_value("key", b"\x00\xff".to_vec()));
+            let record = batch.into_consumer_records_iter(0).next().unwrap();
+            let mut output = Vec::new();
+
+            opt.print_record(None, &record, &mut true, &mut None, &mut None, &mut output)
+                .unwrap();
+
+            assert_eq!(output, b"[key] \x00\xff\n");
+        }
 
         fn get_opt() -> ConsumeOpt {
             ConsumeOpt {

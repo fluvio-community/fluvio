@@ -69,15 +69,6 @@ pub fn format_dynamic_record(record: &[u8]) -> String {
 }
 
 // -----------------------------------
-//  Raw
-// -----------------------------------
-
-/// Print records in raw format
-pub fn format_raw_record(record: &[u8]) -> String {
-    String::from_utf8_lossy(record).to_string()
-}
-
-// -----------------------------------
 //  Table (basic table)
 // -----------------------------------
 

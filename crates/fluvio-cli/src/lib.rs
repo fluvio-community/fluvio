@@ -7,7 +7,6 @@ pub mod client;
 mod profile;
 mod version;
 mod metadata;
-mod render;
 pub(crate) mod monitoring;
 
 pub(crate) use error::CliError;
