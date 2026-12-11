@@ -17,7 +17,7 @@ pub async fn consumer_stream_from_config(
     config: &ConnectorConfig,
 ) -> Result<(Fluvio, BoxConsumerStream)> {
     let mut cluster_config = FluvioClusterConfig::load()?;
-    cluster_config.client_id = Some(format!("fluvio_connector_{}", &config.meta().name()));
+    cluster_config.client_id = Some(format!("fluvio_connector_{}", config.meta().name()));
 
     let fluvio = Fluvio::connect_with_config(&cluster_config).await?;
     ensure_topic_exists(config).await?;

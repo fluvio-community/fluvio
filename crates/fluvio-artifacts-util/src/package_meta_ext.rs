@@ -386,7 +386,7 @@ mod tests {
         assert!(published_at.is_err());
         assert_eq!(
             published_at.err().unwrap().to_string(),
-            format!("General Error: Missing inf::meta::published_at tag")
+            "General Error: Missing inf::meta::published_at tag"
         );
     }
 }
