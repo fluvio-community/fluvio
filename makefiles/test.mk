@@ -176,9 +176,14 @@ smoke-test-k8-tls-policy: TEST_ARG_EXTRA=--tls --authorization-config-map author
 smoke-test-k8-tls-policy: TEST_ARG_TABLE_FORMAT_CONFIG=--table-format-config ./tests/test-table-format-config.yaml
 smoke-test-k8-tls-policy: build_k8_image smoke-test
 
-test-permission-k8:	SC_HOST=$(shell kubectl get node -o json | jq '.items[].status.addresses[0].address' | tr -d '"' )
-test-permission-k8:	SC_PORT=$(shell kubectl ${KUBECTL_ARG_NAMESPACE} get svc fluvio-sc-public -o json | jq '.spec.ports[0].nodePort' )
-test-permission-k8:	test-permission-user1
+test-permission-k8:
+	@set -e; \
+	SC_HOST=$$(kubectl --request-timeout=15s get node -o json | jq -r '.items[0].status.addresses[] | select(.type == "InternalIP") | .address'); \
+	SC_PORT=$$(kubectl --request-timeout=15s ${KUBECTL_ARG_NAMESPACE} get svc fluvio-sc-public -o jsonpath='{.spec.ports[0].nodePort}'); \
+	test -n "$$SC_HOST" || { echo "Could not determine Kubernetes node InternalIP" >&2; exit 1; }; \
+	test -n "$$SC_PORT" || { echo "Could not determine fluvio-sc-public NodePort" >&2; exit 1; }; \
+	echo "Checking topic-creation permissions via SC at $$SC_HOST:$$SC_PORT"; \
+	$(MAKE) --no-print-directory test-permission-user1 SC_HOST=$$SC_HOST SC_PORT=$$SC_PORT
 
 # run auth policy without setup, UNCLEAN must not be set
 smoke-test-k8-tls-root-unclean: smoke-test-k8-tls-policy test-permission-k8
