@@ -134,7 +134,7 @@ impl Display for FluvioVersionPrinter {
 
         // Spaces are relevant here, don't trim them
         table.load_preset("        :          ");
-        table.add_row(vec![format!("{}", self.name), self.version.to_string()]);
+        table.add_row(vec![self.name.to_string(), self.version.to_string()]);
         table.add_row(vec![format!("{} Arch", self.name), self.arch()]);
 
         if let Some(sha256) = self.sha256() {

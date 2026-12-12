@@ -1,6 +1,8 @@
 //! Hub FVM API Client
 
-use anyhow::{Result};
+use std::env;
+
+use anyhow::Result;
 use octocrab::Octocrab;
 use semver::Version;
 
@@ -23,7 +25,19 @@ impl Client {
         &self,
         channel: &Channel,
     ) -> Result<(octocrab::models::repos::Release, Version)> {
-        let octocrab = Octocrab::builder().build()?;
+        let token = env::var("GH_TOKEN")
+            .ok()
+            .filter(|token| !token.is_empty())
+            .or_else(|| {
+                env::var("GITHUB_TOKEN")
+                    .ok()
+                    .filter(|token| !token.is_empty())
+            });
+        let builder = match token {
+            Some(token) => Octocrab::builder().personal_token(token),
+            None => Octocrab::builder(),
+        };
+        let octocrab = builder.build()?;
 
         let (release, version) = match channel {
             Channel::Stable => {
