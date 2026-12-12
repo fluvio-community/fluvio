@@ -102,7 +102,7 @@ jobs:
       - uses: actions/checkout@v6
       - name: Setup K3d
         if: ${{ matrix.cluster_type == 'k8' }}
-        run: curl -s https://raw.githubusercontent.com/rancher/k3d/main/install.sh | TAG=${{ env.K3D_VERSION }} bash
+        run: curl -s https://raw.githubusercontent.com/rancher/k3d/${{ env.K3D_VERSION }}/install.sh | TAG=${{ env.K3D_VERSION }} bash
       - name: Create K3d cluster
         if: ${{ matrix.cluster_type == 'k8' }}
         run: |
@@ -151,7 +151,7 @@ jobs:
     steps:
       - uses: actions/checkout@v6
       - name: Setup K3d
-        run: curl -s https://raw.githubusercontent.com/rancher/k3d/main/install.sh | TAG=${{ env.K3D_VERSION }} bash
+        run: curl -s https://raw.githubusercontent.com/rancher/k3d/${{ env.K3D_VERSION }}/install.sh | TAG=${{ env.K3D_VERSION }} bash
       - name: Create K3d cluster
         run: |
           ./k8-util/cluster/reset-k3d.sh
