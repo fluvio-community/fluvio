@@ -44,7 +44,7 @@ pub async fn install_channel_fluvio_bin(
     // Download the package file from the package registry
     install_println(format!(
         "⏳ Downloading Fluvio CLI with latest version: {}...",
-        &id.version()
+        id.version()
     ));
     let package_result = fetch_package_file(&agent, &id, &target).await;
     let package_file = match package_result {
@@ -52,7 +52,7 @@ pub async fn install_channel_fluvio_bin(
         Err(_e) => {
             install_println(format!(
                 "❕ Fluvio is not published at version {} for {}, skipping self-update",
-                &id.version(),
+                id.version(),
                 target
             ));
             return Ok(());
@@ -68,10 +68,7 @@ pub async fn install_channel_fluvio_bin(
     };
 
     install_bin(&fluvio_path, package_file)?;
-    install_println(format!(
-        "✅ Successfully updated {}",
-        &fluvio_path.display(),
-    ));
+    install_println(format!("✅ Successfully updated {}", fluvio_path.display(),));
 
     Ok(())
 }

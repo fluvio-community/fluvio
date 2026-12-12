@@ -79,7 +79,6 @@ where
     }
 
     #[allow(unused)]
-    #[allow(unused)]
     pub fn request(&self) -> &R {
         &self.request
     }

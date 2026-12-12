@@ -45,20 +45,11 @@ mod error {
     #[derive(thiserror::Error, Debug)]
     pub enum OutputError {
         #[error(transparent)]
-        SerdeJson {
-            #[from]
-            source: SerdeJsonError,
-        },
+        SerdeJson(#[from] SerdeJsonError),
         #[error("Fluvio client error")]
-        SerdeYamlError {
-            #[from]
-            source: SerdeYamlError,
-        },
+        SerdeYamlError(#[from] SerdeYamlError),
         #[error("Fluvio client error")]
-        SerdeTomlError {
-            #[from]
-            source: SerdeTomlError,
-        },
+        SerdeTomlError(#[from] SerdeTomlError),
     }
 }
 

@@ -180,7 +180,7 @@ impl TestDriver {
 
     // This needs to support retention time and segment size
     // this can create multiple topics
-    pub async fn create_topic(&self, option: &EnvironmentSetup) -> Result<(), ()> {
+    pub async fn create_topic(&self, option: &EnvironmentSetup) -> Result<()> {
         use std::time::SystemTime;
 
         let topic_name = option.base_topic_name();
@@ -188,10 +188,10 @@ impl TestDriver {
         if option.topic > 1 {
             println!(
                 "Creating {} topics. Base name: {}",
-                option.topic, &topic_name
+                option.topic, topic_name
             );
         } else {
-            println!("Creating the topic: {}", &topic_name);
+            println!("Creating the topic: {}", topic_name);
         }
 
         let admin = self.client().admin().await;

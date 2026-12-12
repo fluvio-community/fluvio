@@ -32,7 +32,7 @@ macro_rules! t_println {
 #[macro_export]
 macro_rules! t_print_cli_err {
     ($out:expr,$x:expr) => {
-        t_println!($out, "\x1B[1;31merror:\x1B[0m {}", $x);
+        t_println!($out, "\x1B[1;31merror:\x1B[0m {}", $x)
     };
 }
 
