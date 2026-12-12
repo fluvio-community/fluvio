@@ -51,9 +51,13 @@ impl SelfUpdateOpt {
 
     /// Fetches the `stable` channel tag from the Fluvio Version Manager
     async fn fetch_stable_tag(&self) -> Result<Version> {
-        let builder = match env::var("GH_TOKEN").or_else(|_| env::var("GITHUB_TOKEN")) {
-            Ok(token) => Octocrab::builder().personal_token(token),
-            Err(_) => Octocrab::builder(),
+        let token = env::var("GH_TOKEN")
+            .ok()
+            .filter(|token| !token.is_empty())
+            .or_else(|| env::var("GITHUB_TOKEN").ok().filter(|token| !token.is_empty()));
+        let builder = match token {
+            Some(token) => Octocrab::builder().personal_token(token),
+            None => Octocrab::builder(),
         };
         let octocrab = builder.build()?;
 
