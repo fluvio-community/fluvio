@@ -45,11 +45,35 @@ mod error {
     #[derive(thiserror::Error, Debug)]
     pub enum OutputError {
         #[error(transparent)]
-        SerdeJson(#[from] SerdeJsonError),
+        SerdeJson { source: SerdeJsonError },
         #[error("Fluvio client error")]
-        SerdeYamlError(#[from] SerdeYamlError),
+        SerdeYamlError {
+            #[source]
+            source: SerdeYamlError,
+        },
         #[error("Fluvio client error")]
-        SerdeTomlError(#[from] SerdeTomlError),
+        SerdeTomlError {
+            #[source]
+            source: SerdeTomlError,
+        },
+    }
+
+    impl From<SerdeJsonError> for OutputError {
+        fn from(source: SerdeJsonError) -> Self {
+            Self::SerdeJson { source }
+        }
+    }
+
+    impl From<SerdeYamlError> for OutputError {
+        fn from(source: SerdeYamlError) -> Self {
+            Self::SerdeYamlError { source }
+        }
+    }
+
+    impl From<SerdeTomlError> for OutputError {
+        fn from(source: SerdeTomlError) -> Self {
+            Self::SerdeTomlError { source }
+        }
     }
 }
 
