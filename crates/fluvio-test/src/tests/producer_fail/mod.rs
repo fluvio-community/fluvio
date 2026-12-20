@@ -2,7 +2,10 @@ use clap::Parser;
 
 use anyhow::Result;
 
-use fluvio::{TopicProducerPool, FluvioAdmin, RecordKey, TopicProducerConfigBuilder};
+use fluvio::{
+    DeliverySemantic, FluvioAdmin, RecordKey, RetryPolicy, TopicProducerConfigBuilder,
+    TopicProducerPool,
+};
 use fluvio_controlplane_metadata::partition::PartitionSpec;
 
 use fluvio_test_derive::fluvio_test;
@@ -22,6 +25,10 @@ pub async fn produce_batch(
     let topic_name = test_case.environment.base_topic_name();
     let config = TopicProducerConfigBuilder::default()
         .linger(std::time::Duration::from_millis(10))
+        .delivery_semantic(DeliverySemantic::AtLeastOnce(RetryPolicy {
+            timeout: std::time::Duration::from_secs(5),
+            ..RetryPolicy::default()
+        }))
         .build()
         .expect("failed to build config");
 
