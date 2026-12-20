@@ -10,7 +10,8 @@ use fluvio_types::defaults::{
 use tracing::{debug, info, instrument, error, trace};
 
 use fluvio_protocol::record::ReplicaKey;
-use fluvio_protocol::record::{RawRecords, Batch};
+use fluvio_protocol::record::{Offset, RawRecords, Batch};
+use fluvio_protocol::link::ErrorCode;
 use fluvio_spu_schema::produce::{DefaultPartitionRequest, DefaultTopicRequest, DefaultProduceRequest};
 use fluvio_future::timer::sleep;
 use fluvio_types::SpuId;
@@ -165,7 +166,13 @@ where
     /// Flush all the batches that are full or have reached the linger time.
     /// If force is set to true, flush all batches regardless of linger time.
     pub(crate) async fn flush(&self, force: bool) -> Result<()> {
-        let spu_socket = self.connect_spu_with_reconnect().await?;
+        let spu_socket = match self.connect_spu_with_reconnect().await {
+            Ok(socket) => socket,
+            Err(error) => {
+                self.fail_pending_batches(&error).await;
+                return Err(error);
+            }
+        };
 
         let mut batches_ready = vec![];
         {
@@ -256,6 +263,27 @@ where
         }
 
         Ok(())
+    }
+
+    async fn fail_pending_batches(&self, error: &FluvioError) {
+        let pending_batches = {
+            let mut batches = self.batches_lock.batches.write().await;
+            let pending = batches.drain(..).collect::<Vec<_>>();
+            self.batches_lock.free_space_event.notify(pending.len());
+            pending
+        };
+
+        for batch in pending_batches {
+            let response = ProducePartitionResponseFuture::ready(
+                Offset::default(),
+                ErrorCode::Other(error.to_string()),
+            );
+            if let Err(send_error) = batch.notify.send(response).await {
+                trace!(
+                    "Failed to notify produce failure because receiver was dropped: {send_error}"
+                );
+            }
+        }
     }
 
     async fn connect_spu(&self) -> Result<VersionedSerialSocket> {

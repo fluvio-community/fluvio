@@ -82,15 +82,23 @@ pub async fn produce_batch(
 
         println!("Sending one record");
 
-        let _result = producer
+        let output = producer
             .send(RecordKey::NULL, i.to_string())
             .await
             .expect("Failed send");
 
         println!("flushing");
 
-        // This should fail because the SPU is terminated.
-        producer.flush().await?;
+        // This should fail because the SPU is terminated, and the queued
+        // record's output must be notified rather than left pending.
+        let flush_result = producer.flush().await;
+        let metadata_result =
+            fluvio_future::future::timeout(std::time::Duration::from_secs(1), output.wait()).await;
+        assert!(
+            matches!(metadata_result, Ok(Err(_))),
+            "produce output should complete with an error after the flush fails"
+        );
+        flush_result?;
 
         Ok(())
     }
