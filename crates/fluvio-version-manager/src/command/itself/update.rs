@@ -54,7 +54,11 @@ impl SelfUpdateOpt {
         let token = env::var("GH_TOKEN")
             .ok()
             .filter(|token| !token.is_empty())
-            .or_else(|| env::var("GITHUB_TOKEN").ok().filter(|token| !token.is_empty()));
+            .or_else(|| {
+                env::var("GITHUB_TOKEN")
+                    .ok()
+                    .filter(|token| !token.is_empty())
+            });
         let builder = match token {
             Some(token) => Octocrab::builder().personal_token(token),
             None => Octocrab::builder(),

@@ -264,18 +264,26 @@ where
     }
 
     async fn connect_spu_with_reconnect(&self) -> Result<VersionedSerialSocket> {
-        let mut backoff = create_backoff().map_err(|e| FluvioError::Other(e.to_string()))?;
-        loop {
-            match self.connect_spu().await {
-                Ok(socket) => {
-                    backoff.reset();
-                    return Ok(socket);
-                }
-                Err(err) => {
-                    error!("Failed to connect to leader: {}", err);
-                    backoff_and_wait(&mut backoff).await;
+        let connect = async {
+            let mut backoff = create_backoff().map_err(|e| FluvioError::Other(e.to_string()))?;
+            loop {
+                match self.connect_spu().await {
+                    Ok(socket) => return Ok(socket),
+                    Err(err) => {
+                        error!("Failed to connect to leader: {}", err);
+                        backoff_and_wait(&mut backoff).await;
+                    }
                 }
             }
+        };
+
+        match self.config.delivery_semantic {
+            DeliverySemantic::AtLeastOnce(policy) => {
+                fluvio_future::future::timeout(policy.timeout, connect)
+                    .await
+                    .map_err(|timeout_err| FluvioError::Other(timeout_err.to_string()))?
+            }
+            DeliverySemantic::AtMostOnce => connect.await,
         }
     }
 
