@@ -146,7 +146,7 @@ jobs:
 
       - name: Setup K3d
         if: ${{ matrix.cluster_type == 'k8' }}
-        run: curl -s https://raw.githubusercontent.com/rancher/k3d/main/install.sh | TAG=${{ env.K3D_VERSION }} bash
+        run: curl -s https://raw.githubusercontent.com/rancher/k3d/${{ env.K3D_VERSION }}/install.sh | TAG=${{ env.K3D_VERSION }} bash
       - name: Create K3d cluster
         if: ${{ matrix.cluster_type == 'k8' }}
         run: |
