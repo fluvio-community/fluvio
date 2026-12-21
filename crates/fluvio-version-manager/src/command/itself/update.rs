@@ -1,4 +1,4 @@
-use std::env::{self, var};
+use std::env::var;
 
 use anyhow::Result;
 use clap::Parser;
@@ -51,11 +51,7 @@ impl SelfUpdateOpt {
 
     /// Fetches the `stable` channel tag from the Fluvio Version Manager
     async fn fetch_stable_tag(&self) -> Result<Version> {
-        let builder = match env::var("GH_TOKEN").or_else(|_| env::var("GITHUB_TOKEN")) {
-            Ok(token) => Octocrab::builder().personal_token(token),
-            Err(_) => Octocrab::builder(),
-        };
-        let octocrab = builder.build()?;
+        let octocrab = Octocrab::builder().build()?;
 
         // Use GitHub latest release for fluvio-community/fluvio (non-prerelease)
         let release = octocrab
