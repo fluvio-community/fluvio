@@ -16,11 +16,7 @@ setup_file() {
 
     # Retrieves the latest stable version from the GitHub API and removes the
     # `v` prefix from the tag name.
-    local github_auth=()
-    if [[ -n "${GH_TOKEN:-}" ]]; then
-        github_auth=(-H "Authorization: Bearer $GH_TOKEN")
-    fi
-    STABLE_VERSION=$(curl "${github_auth[@]}" "https://api.github.com/repos/fluvio-community/fluvio/releases/latest" | jq -er '.tag_name' | cut -c2-)
+    STABLE_VERSION=$(curl "https://api.github.com/repos/fluvio-community/fluvio/releases/latest" | jq -er '.tag_name' | cut -c2-)
     export STABLE_VERSION
     debug_msg "Stable Version: $STABLE_VERSION"
     
@@ -125,7 +121,7 @@ setup_file() {
     assert_success
 }
 
-@test "Creates the versions path if not present when attempting to install" {
+@test "Creates the `$VERSIONS_DIR` path if not present when attempting to install" {
     # Verify the directory is not present initally
     run bash -c '! test -d $VERSIONS_DIR'
     assert_success
