@@ -10,7 +10,8 @@ use fluvio_types::defaults::{
 use tracing::{debug, info, instrument, error, trace};
 
 use fluvio_protocol::record::ReplicaKey;
-use fluvio_protocol::record::{RawRecords, Batch};
+use fluvio_protocol::record::{Offset, RawRecords, Batch};
+use fluvio_protocol::link::ErrorCode;
 use fluvio_spu_schema::produce::{DefaultPartitionRequest, DefaultTopicRequest, DefaultProduceRequest};
 use fluvio_future::timer::sleep;
 use fluvio_types::SpuId;
@@ -165,7 +166,13 @@ where
     /// Flush all the batches that are full or have reached the linger time.
     /// If force is set to true, flush all batches regardless of linger time.
     pub(crate) async fn flush(&self, force: bool) -> Result<()> {
-        let spu_socket = self.connect_spu_with_reconnect().await?;
+        let spu_socket = match self.connect_spu_with_reconnect().await {
+            Ok(socket) => socket,
+            Err(error) => {
+                self.fail_pending_batches(&error).await;
+                return Err(error);
+            }
+        };
 
         let mut batches_ready = vec![];
         {
@@ -258,24 +265,53 @@ where
         Ok(())
     }
 
+    async fn fail_pending_batches(&self, error: &FluvioError) {
+        let pending_batches = {
+            let mut batches = self.batches_lock.batches.write().await;
+            let pending = batches.drain(..).collect::<Vec<_>>();
+            self.batches_lock.free_space_event.notify(pending.len());
+            pending
+        };
+
+        for batch in pending_batches {
+            let response = ProducePartitionResponseFuture::ready(
+                Offset::default(),
+                ErrorCode::Other(error.to_string()),
+            );
+            if let Err(send_error) = batch.notify.send(response).await {
+                trace!(
+                    "Failed to notify produce failure because receiver was dropped: {send_error}"
+                );
+            }
+        }
+    }
+
     async fn connect_spu(&self) -> Result<VersionedSerialSocket> {
         let leader = self.current_leader().await?;
         self.spu_pool.create_serial_socket_from_leader(leader).await
     }
 
     async fn connect_spu_with_reconnect(&self) -> Result<VersionedSerialSocket> {
-        let mut backoff = create_backoff().map_err(|e| FluvioError::Other(e.to_string()))?;
-        loop {
-            match self.connect_spu().await {
-                Ok(socket) => {
-                    backoff.reset();
-                    return Ok(socket);
-                }
-                Err(err) => {
-                    error!("Failed to connect to leader: {}", err);
-                    backoff_and_wait(&mut backoff).await;
+        let connect = async {
+            let mut backoff = create_backoff().map_err(|e| FluvioError::Other(e.to_string()))?;
+            loop {
+                match self.connect_spu().await {
+                    Ok(socket) => return Ok(socket),
+                    Err(err) => {
+                        error!("Failed to connect to leader: {}", err);
+                        backoff_and_wait(&mut backoff).await;
+                    }
                 }
             }
+        };
+
+        match self.config.delivery_semantic {
+            DeliverySemantic::AtLeastOnce(policy) => {
+                fluvio_future::future::timeout(policy.timeout, connect)
+                    .await
+                    .map_err(|timeout_err| FluvioError::Other(timeout_err.to_string()))?
+            }
+            DeliverySemantic::AtMostOnce => connect.await,
         }
     }
 
