@@ -62,7 +62,7 @@ Use following commands to start Fluvio cluster using native binaries.
 
 > [!NOTE]
 > Following sections will use `flvd` alias to refer to the locally
-> builded Fluvio CLI.
+> built Fluvio CLI.
 > Learn more on how to set it up [here](#aliasing-fluvio-development-binaries).
 
 ```bash
