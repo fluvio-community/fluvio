@@ -2,7 +2,10 @@ use clap::Parser;
 
 use anyhow::Result;
 
-use fluvio::{TopicProducerPool, FluvioAdmin, RecordKey, TopicProducerConfigBuilder};
+use fluvio::{
+    DeliverySemantic, FluvioAdmin, RecordKey, RetryPolicy, TopicProducerConfigBuilder,
+    TopicProducerPool,
+};
 use fluvio_controlplane_metadata::partition::PartitionSpec;
 
 use fluvio_test_derive::fluvio_test;
@@ -22,6 +25,10 @@ pub async fn produce_batch(
     let topic_name = test_case.environment.base_topic_name();
     let config = TopicProducerConfigBuilder::default()
         .linger(std::time::Duration::from_millis(10))
+        .delivery_semantic(DeliverySemantic::AtLeastOnce(RetryPolicy {
+            timeout: std::time::Duration::from_secs(5),
+            ..RetryPolicy::default()
+        }))
         .build()
         .expect("failed to build config");
 
@@ -75,15 +82,23 @@ pub async fn produce_batch(
 
         println!("Sending one record");
 
-        let _result = producer
+        let output = producer
             .send(RecordKey::NULL, i.to_string())
             .await
             .expect("Failed send");
 
         println!("flushing");
 
-        // This should fail because the SPU is terminated.
-        producer.flush().await?;
+        // This should fail because the SPU is terminated, and the queued
+        // record's output must be notified rather than left pending.
+        let flush_result = producer.flush().await;
+        let metadata_result =
+            fluvio_future::future::timeout(std::time::Duration::from_secs(1), output.wait()).await;
+        assert!(
+            matches!(metadata_result, Ok(Err(_))),
+            "produce output should complete with an error after the flush fails"
+        );
+        flush_result?;
 
         Ok(())
     }

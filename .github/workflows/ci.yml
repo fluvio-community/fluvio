@@ -417,15 +417,26 @@ jobs:
       - name: Start fluvio cluster
         timeout-minutes: 10
         if: matrix.test != 'smoke-test-tls'
-        run: fluvio cluster start --${{ matrix.run-mode }} --develop --spu ${{ matrix.spu }} --rust-log ${{ env.SERVER_LOG }} --namespace ${K8_NAMESPACE}
+        env:
+          RUN_MODE: ${{ matrix.run-mode }}
+        run: |
+          if [[ "$RUN_MODE" == "local-k8" ]]; then
+            FLV_DISPATCHER_WAIT=30 fluvio cluster start --local-k8 --develop --spu ${{ matrix.spu }} --rust-log ${{ env.SERVER_LOG }} --namespace ${K8_NAMESPACE}
+          else
+            fluvio cluster start --local --develop --spu ${{ matrix.spu }} --rust-log ${{ env.SERVER_LOG }} --namespace ${K8_NAMESPACE}
+          fi
       - name: Start fluvio cluster TLS
         if: matrix.test == 'smoke-test-tls'
         timeout-minutes: 10
+        env:
+          RUN_MODE: ${{ matrix.run-mode }}
         # note that Local config doesn't not support auth and scopes in the argument for now
-        run: >
-          AUTH_POLICY=${{ env.AUTH_FILE }}
-          X509_AUTH_SCOPES=${{ env.X509_SCOPE_FILE }}
-          fluvio cluster start --${{ matrix.run-mode }} --develop --spu ${{ matrix.spu }} --rust-log ${{ env.SERVER_LOG }} --namespace ${K8_NAMESPACE} ${{ env.TLS_ARGS }}
+        run: |
+          if [[ "$RUN_MODE" == "local-k8" ]]; then
+            AUTH_POLICY=${{ env.AUTH_FILE }} X509_AUTH_SCOPES=${{ env.X509_SCOPE_FILE }} FLV_DISPATCHER_WAIT=30 fluvio cluster start --local-k8 --develop --spu ${{ matrix.spu }} --rust-log ${{ env.SERVER_LOG }} --namespace ${K8_NAMESPACE} ${{ env.TLS_ARGS }}
+          else
+            AUTH_POLICY=${{ env.AUTH_FILE }} X509_AUTH_SCOPES=${{ env.X509_SCOPE_FILE }} fluvio cluster start --local --develop --spu ${{ matrix.spu }} --rust-log ${{ env.SERVER_LOG }} --namespace ${K8_NAMESPACE} ${{ env.TLS_ARGS }}
+          fi
       - name: sleep
         run: sleep 15
       - name: Validate test harness
@@ -1331,7 +1342,15 @@ jobs:
 
       - name: Start fluvio cluster
         timeout-minutes: 10
-        run: fluvio cluster start --${{ matrix.run-mode }}  --spu ${{ matrix.spu }}
+        env:
+          RUN_MODE: ${{ matrix.run-mode }}
+          SPU: ${{ matrix.spu }}
+        run: |
+          if [[ "$RUN_MODE" == "local-k8" ]]; then
+            FLV_DISPATCHER_WAIT=30 fluvio cluster start --local-k8 --spu "$SPU"
+          else
+            fluvio cluster start --local --spu "$SPU"
+          fi
 
       - name: Await Cluster Startup
         run: sleep 15
