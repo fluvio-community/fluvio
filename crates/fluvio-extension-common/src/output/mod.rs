@@ -55,7 +55,7 @@ mod error {
         SerdeTomlError {
             #[source]
             source: SerdeTomlError,
-        }
+        },
     }
 
     impl From<SerdeJsonError> for OutputError {
