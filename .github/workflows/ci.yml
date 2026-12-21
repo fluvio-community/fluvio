@@ -413,18 +413,38 @@ jobs:
         if: matrix.run-mode == 'local-k8'
         run: |
           kubectl create ns ${K8_NAMESPACE}
+      - name: Prepare local-k8 test values
+        if: matrix.run-mode == 'local-k8'
+        run: |
+          cat > /tmp/fluvio-test-values.yaml <<'EOF'
+          scPod:
+            extraEnv:
+              - name: FLV_DISPATCHER_WAIT
+                value: "30"
+          EOF
       - name: Start fluvio cluster
         timeout-minutes: 10
         if: matrix.test != 'smoke-test-tls'
-        run: fluvio cluster start --${{ matrix.run-mode }} --develop --spu ${{ matrix.spu }} --rust-log ${{ env.SERVER_LOG }} --namespace ${K8_NAMESPACE}
+        env:
+          RUN_MODE: ${{ matrix.run-mode }}
+        run: |
+          if [[ "$RUN_MODE" == "local-k8" ]]; then
+            fluvio cluster start --local-k8 --develop --spu ${{ matrix.spu }} --rust-log ${{ env.SERVER_LOG }} --namespace ${K8_NAMESPACE} --chart-values /tmp/fluvio-test-values.yaml
+          else
+            fluvio cluster start --local --develop --spu ${{ matrix.spu }} --rust-log ${{ env.SERVER_LOG }} --namespace ${K8_NAMESPACE}
+          fi
       - name: Start fluvio cluster TLS
         if: matrix.test == 'smoke-test-tls'
         timeout-minutes: 10
+        env:
+          RUN_MODE: ${{ matrix.run-mode }}
         # note that Local config doesn't not support auth and scopes in the argument for now
-        run: >
-          AUTH_POLICY=${{ env.AUTH_FILE }}
-          X509_AUTH_SCOPES=${{ env.X509_SCOPE_FILE }}
-          fluvio cluster start --${{ matrix.run-mode }} --develop --spu ${{ matrix.spu }} --rust-log ${{ env.SERVER_LOG }} --namespace ${K8_NAMESPACE} ${{ env.TLS_ARGS }}
+        run: |
+          if [[ "$RUN_MODE" == "local-k8" ]]; then
+            AUTH_POLICY=${{ env.AUTH_FILE }} X509_AUTH_SCOPES=${{ env.X509_SCOPE_FILE }} fluvio cluster start --local-k8 --develop --spu ${{ matrix.spu }} --rust-log ${{ env.SERVER_LOG }} --namespace ${K8_NAMESPACE} --chart-values /tmp/fluvio-test-values.yaml ${{ env.TLS_ARGS }}
+          else
+            AUTH_POLICY=${{ env.AUTH_FILE }} X509_AUTH_SCOPES=${{ env.X509_SCOPE_FILE }} fluvio cluster start --local --develop --spu ${{ matrix.spu }} --rust-log ${{ env.SERVER_LOG }} --namespace ${K8_NAMESPACE} ${{ env.TLS_ARGS }}
+          fi
       - name: sleep
         run: sleep 15
       - name: Validate test harness
